@@ -6,8 +6,38 @@ import ParallaxScrollView from '@/components/parallax-scroll-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Link } from 'expo-router';
+import {
+  CustomPurchaseControllerProvider,
+  SuperwallLoaded,
+  SuperwallLoading,
+  SuperwallProvider,
+  usePlacement,
+  useSuperwallEvents,
+  useUser,
+} from "expo-superwall";
+import { ActivityIndicator, Button } from "react-native";
 
-export default function HomeScreen() {
+function HomeScreen() {
+
+  const { identify, user, signOut, update, refresh, subscriptionStatus, setSubscriptionStatus } =
+    useUser()
+
+  useSuperwallEvents({
+    onLog: (log) => console.log(log),
+  })
+
+  const { registerPlacement, state } = usePlacement({
+    onError: (err) => console.error(err),
+    onPresent: (info) => console.log("Paywall presented", info),
+    onDismiss: (info, result) => console.log("Paywall dismissed", info, result),
+  })
+
+  const triggerPlacement = async () => {
+    await registerPlacement({
+      placement: "campaign_trigger"
+    })
+  }
+
   return (
     <ParallaxScrollView
       headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
@@ -74,7 +104,64 @@ export default function HomeScreen() {
           <ThemedText type="defaultSemiBold">app-example</ThemedText>.
         </ThemedText>
       </ThemedView>
+      <ThemedView style={styles.stepContainer}>
+        <ThemedText type="subtitle">Step 4: Open paywall placement</ThemedText>
+        <Button title="Open paywall" onPress={triggerPlacement} />
+      </ThemedView>
+      <ThemedView style={styles.stepContainer}>
+        <ThemedText type="subtitle">Step 5: </ThemedText>
+        <Button title="Set Subscription Status Active"
+        onPress={async () => {
+          await setSubscriptionStatus({
+            status: "ACTIVE",
+            entitlements: [
+              {
+                id: "pro",
+                type: "SERVICE_LEVEL",
+              },
+            ],
+          })
+          console.log("Subscription status set to active")
+        }}
+      />
+      </ThemedView>
     </ParallaxScrollView>
+  );
+}
+
+export default function Home() {
+  return (
+      <CustomPurchaseControllerProvider
+        controller={{
+          onPurchase: async (params) => {
+            if (params.platform === "ios") {
+              console.log("onPurchase", params)
+            } else {
+              console.log("onPurchase", params.productId)
+            }
+            // Set ur system here
+            return {
+              type: "purchased",
+            }
+          },
+          onPurchaseRestore: async () => {
+            console.log("onPurchaseRestore")
+            // Set ur system here
+            return {
+              type: "failed",
+            }
+          },
+        }}
+      >
+        <SuperwallProvider apiKeys={{ ios: "" /* android: API_KEY */ }}>
+          <SuperwallLoading>
+            <ActivityIndicator style={{ flex: 1 }} />
+          </SuperwallLoading>
+          <SuperwallLoaded>
+            <HomeScreen />
+          </SuperwallLoaded>
+        </SuperwallProvider>
+      </CustomPurchaseControllerProvider>
   );
 }
 
